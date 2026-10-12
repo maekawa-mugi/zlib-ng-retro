@@ -49,6 +49,17 @@ typedef struct {
    inflate_table() calls in inflate.c and infback.c.  If the root table size is
    changed, then these maximum sizes would be need to be recalculated and
    updated. */
+#ifndef MAX_DIST_ROOT_BITS
+#  ifdef MIPS_MMI_INFLATE_SPR /* the tables live in the scratchpad RAM */
+#    define MAX_DIST_ROOT_BITS 8
+#  elif defined(MIPS_MMI) /* small data cache, see MAX_LEN_ROOT_BITS */
+#    define MAX_DIST_ROOT_BITS 6
+#  else
+#    define MAX_DIST_ROOT_BITS 9
+#  endif
+#endif
+/* "enough 286 9 15" returns 852 and "enough 30 6 15" returns 592, so the sizes
+ * below also cover the smaller root tables. */
 #define ENOUGH_LENS 1332
 #define ENOUGH_DISTS 592
 #define ENOUGH (ENOUGH_LENS+ENOUGH_DISTS)

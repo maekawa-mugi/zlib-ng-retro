@@ -127,7 +127,22 @@ Z_FORCEINLINE static uint32_t zng_clz64(uint64_t value) {
 #  define zng_first_diff_byte64(diff) (zng_clz64(diff) / 8)
 #else
 #  define zng_first_diff_byte32(diff) (zng_ctz32(diff) / 8)
-#  define zng_first_diff_byte64(diff) (zng_ctz64(diff) / 8)
+#  if defined(MIPS_MMI) && defined(__GNUC__)
+/* R5900: no CTZ and __builtin_ctzll is a libgcc call that spills every live
+ * register. PLZCW returns (leading sign bits - 1) of a word. IN: diff != 0 */
+Z_FORCEINLINE static uint32_t zng_first_diff_byte64(uint64_t diff) {
+    uint32_t word = (uint32_t)diff, base = 0, lead;
+    if (word == 0) {
+        word = (uint32_t)(diff >> 32);
+        base = 4;
+    }
+    word &= 0u - word;
+    __asm__ ("plzcw %0, %1" : "=r"(lead) : "r"(word));
+    return base + ((30u - (lead & 31u)) >> 3);
+}
+#  else
+#    define zng_first_diff_byte64(diff) (zng_ctz64(diff) / 8)
+#  endif
 #endif
 
 /* Builds a mask of the first n bytes (1..8) so an XOR diff can be tested for

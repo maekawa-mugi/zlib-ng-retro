@@ -350,7 +350,7 @@ int32_t Z_EXPORT PREFIX(inflateBack)(PREFIX3(stream) *strm, PREFIX(in_func) in, 
                 break;
             }
             state->distcode = (const code *)(state->next);
-            state->distbits = 9;
+            state->distbits = MAX_DIST_ROOT_BITS;
             ret = zng_inflate_table(DISTS, state->lens + state->nlen, state->ndist,
                                 &(state->next), &(state->distbits), state->work);
             if (ret) {

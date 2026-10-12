@@ -131,6 +131,25 @@ Z_FORCEINLINE static void insert_knuth_batch_static(deflate_state *const s, unsi
     Pos *prevp = s->prev;
     const unsigned int w_mask = W_MASK(s);
 
+#ifdef MIPS_MMI
+    /* In-order core with non-blocking loads: hash the next string while the
+     * hash head of the current one is still being fetched. */
+    if (count > 1) {
+        uint32_t next_h, end = str + count - 1;
+        UPDATE_HASH_KNUTH(next_h, Z_U32_FROM_LE(zng_memread_4(strstart)));
+        do {
+            const uint32_t h = next_h;
+            const uint32_t head = headp[h];
+            strstart++;
+            UPDATE_HASH_KNUTH(next_h, Z_U32_FROM_LE(zng_memread_4(strstart)));
+            if (LIKELY(head != str)) {
+                prevp[str & w_mask] = (Pos)head;
+                headp[h] = (Pos)str;
+            }
+        } while (++str != end);
+    }
+#endif
+
     for (uint32_t idx = str; strstart < strend; idx++, strstart++) {
         uint32_t val, h, head;
 

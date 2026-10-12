@@ -166,10 +166,28 @@ Z_INTERNAL uint32_t LONGEST_MATCH(deflate_state *const s, uint32_t cur_match) {
                 }
                 if (--chain_length == 0 || (cur_match = prev[cur_match & wmask]) <= limit)
                     return best_len;
+#ifndef LONGEST_MATCH_EAGER_PREV
                 cand_start = zng_memread_8(mbase_start + cur_match);
-                if (scan_start != cand_start) {
+                if (scan_start != cand_start)
+#endif
+                {
                     /* Walk the remaining candidates with the chain advance kept inline. */
                     for (;;) {
+#ifdef LONGEST_MATCH_EAGER_PREV
+                        uint32_t next_match;
+                        LONGEST_MATCH_EAGER_PREV(cand_start, mbase_start + cur_match, next_match, prev + (cur_match & wmask));
+                        if (scan_start == cand_start)
+                            break;
+                        diff = scan_start ^ cand_start;
+                        if (UNLIKELY((diff & first_mask) == 0)) {
+                            len = zng_first_diff_byte64(diff);
+                            goto short_match_accept;
+                        }
+                        if (--chain_length == 0 || next_match <= limit)
+                            return best_len;
+                        cur_match = next_match;
+                        continue;
+#endif
                         diff = scan_start ^ cand_start;
                         if (UNLIKELY((diff & first_mask) == 0)) {
                             len = zng_first_diff_byte64(diff);
@@ -188,6 +206,19 @@ Z_INTERNAL uint32_t LONGEST_MATCH(deflate_state *const s, uint32_t cur_match) {
             /* Pre-filter the candidate on the start and end sentinels before compare256 using
              * simple 8-byte comparison since best_len >= 8. */
             for (;;) {
+#ifdef LONGEST_MATCH_EAGER_PREV
+                /* In-order CPUs with one outstanding cache miss: start loading the next chain
+                 * link before looking at this candidate, so both misses overlap the compares. */
+                uint64_t cand_end;
+                uint32_t next_match;
+                LONGEST_MATCH_EAGER_PREV(cand_end, mbase_end + cur_match, next_match, prev + (cur_match & wmask));
+                if (UNLIKELY(cand_end == scan_end) && zng_memread_8(mbase_start + cur_match) == scan_start)
+                    break;
+                if (--chain_length == 0 || next_match <= limit)
+                    return best_len;
+                cur_match = next_match;
+                continue;
+#endif
                 /* First check the end of the candidate at best_len+1 due to the higher
                  * likelihood of a mismatch. */
                 if (zng_memcmp_8(mbase_end+cur_match, &scan_end) == 0 &&

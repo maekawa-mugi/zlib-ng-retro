@@ -42,7 +42,14 @@ extern Z_INTERNAL z_const char * const PREFIX(z_errmsg)[10]; /* indexed by 2-zli
 /* all codes must not exceed MAX_BITS bits */
 #define MAX_DIST_EXTRA_BITS 13
 /* maximum number of extra distance bits */
-#define MAX_LEN_ROOT_BITS 10
+#ifndef MAX_LEN_ROOT_BITS
+#  if defined(MIPS_MMI) && !defined(MIPS_MMI_INFLATE_SPR)
+/* The R5900 has an 8 KiB data cache: 10+9 bit root tables alone take 6 KiB. */
+#    define MAX_LEN_ROOT_BITS 9
+#  else
+#    define MAX_LEN_ROOT_BITS 10
+#  endif
+#endif
 /* maximum number of index bits for the first-level length code table
    (the largest value assigned to state->lenbits) */
 
